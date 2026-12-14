@@ -1,4 +1,4 @@
-FROM bellsoft/liberica-openjre-debian:21
+FROM bellsoft/liberica-openjre-debian:27
 
 RUN apt-get update && apt-get upgrade -y && apt-get clean && rm -rf /var/lib/apt/lists/* \
     && groupadd -g 2000 appuser && useradd -u 2000 -g appuser -M -s /sbin/nologin appuser
