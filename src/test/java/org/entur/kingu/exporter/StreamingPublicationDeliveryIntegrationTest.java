@@ -14,6 +14,10 @@ import org.entur.kingu.model.StopPlaceReference;
 import org.entur.kingu.model.StopTypeEnumeration;
 import org.entur.kingu.model.TariffZone;
 import org.entur.kingu.model.TariffZoneRef;
+import org.entur.kingu.model.MobilityFacilityEnumeration;
+import org.entur.kingu.model.PassengerInformationEquipmentEnumeration;
+import org.entur.kingu.model.PassengerInformationFacilityEnumeration;
+import org.entur.kingu.model.SiteFacilitySet;
 import org.entur.kingu.model.TopographicPlace;
 import org.entur.kingu.model.TopographicPlaceRefStructure;
 import org.entur.kingu.model.TopographicPlaceTypeEnumeration;
@@ -60,6 +64,7 @@ import java.time.Instant;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
+import java.util.function.Consumer;
 import java.util.stream.Collectors;
 import java.util.stream.LongStream;
 
@@ -96,6 +101,8 @@ class StreamingPublicationDeliveryIntegrationTest {
 
     @Autowired
     private GroupOfStopPlacesRepository groupOfStopPlacesRepository;
+
+    private static final String NETEX_NAMESPACE = "http://www.netex.org.uk/netex";
 
     private final GeometryFactory geometryFactory = new GeometryFactory();
 
@@ -155,6 +162,8 @@ class StreamingPublicationDeliveryIntegrationTest {
         quay.setNetexId("NSR:Quay:1001");
         quay.setVersion(1L);
         quay.setCentroid(createPoint(10.75, 59.91));
+        quay.getFacilities().add(siteFacilitySet("NSR:SiteFacilitySet:2", facilitySet ->
+                facilitySet.setMobilityFacilityList(List.of(MobilityFacilityEnumeration.TACTILE_PLATFORM_EDGES, MobilityFacilityEnumeration.STEP_FREE_ACCESS))));
 
         // Create stop place with quay
         StopPlace stopPlace = new StopPlace();
@@ -165,6 +174,11 @@ class StreamingPublicationDeliveryIntegrationTest {
         stopPlace.setCentroid(createPoint(10.75, 59.91));
         stopPlace.setTopographicPlace(savedMunicipality);
         stopPlace.setValidBetween(new ValidBetween(Instant.now(), null));
+        stopPlace.getFacilities().add(siteFacilitySet("NSR:SiteFacilitySet:1", facilitySet -> {
+            facilitySet.setPassengerInformationFacilityList(List.of(PassengerInformationFacilityEnumeration.PASSENGER_INFORMATION_DISPLAY));
+            facilitySet.setPassengerInformationEquipmentList(List.of(PassengerInformationEquipmentEnumeration.REAL_TIME_DEPARTURES));
+        }));
+        stopPlace.getFacilities().add(siteFacilitySet("NSR:SiteFacilitySet:3", facilitySet -> {}));
 
         Set<Quay> quays = new HashSet<>();
         quays.add(quay);
@@ -269,6 +283,39 @@ class StreamingPublicationDeliveryIntegrationTest {
         // an empty list, so without excluding it from the classMaps Orika/JAXB would marshal a spurious
         // empty <OtherTransportModes></OtherTransportModes> element on every stop place and quay.
         assertFalse(xmlContent.contains("OtherTransportModes"), "Should not contain an empty OtherTransportModes element");
+    }
+
+    @Test
+    void testExportContainsFacilities() throws Exception {
+        ExportParams exportParams = createExportParams(
+                "Facilities Export Test",
+                ExportMode.NONE,      // tariffZone
+                ExportMode.NONE,      // fareZone
+                ExportMode.NONE,      // groupOfStopPlaces
+                ExportMode.NONE,      // groupOfTariffZones
+                ExportMode.NONE       // topographicPlace
+        );
+
+        ByteArrayOutputStream outputStream = new ByteArrayOutputStream();
+        streamingPublicationDelivery.stream(exportParams, outputStream, true);
+
+        Document document = parseXml(outputStream.toString(StandardCharsets.UTF_8));
+
+        org.w3c.dom.Element stopPlace = elementWithId(document, "StopPlace", "NSR:StopPlace:1001");
+        org.w3c.dom.Element stopPlaceFacilities = singleChild(stopPlace, "facilities");
+        NodeList stopPlaceFacilitySets = stopPlaceFacilities.getElementsByTagNameNS(NETEX_NAMESPACE, "SiteFacilitySet");
+        assertEquals(1, stopPlaceFacilitySets.getLength(), "The empty facility set should not be exported");
+        org.w3c.dom.Element stopPlaceFacilitySet = (org.w3c.dom.Element) stopPlaceFacilitySets.item(0);
+        assertEquals("NSR:SiteFacilitySet:1", stopPlaceFacilitySet.getAttribute("id"));
+        assertEquals("1", stopPlaceFacilitySet.getAttribute("version"));
+        assertEquals("passengerInformationDisplay", singleChild(stopPlaceFacilitySet, "PassengerInformationFacilityList").getTextContent());
+        assertEquals("realTimeDepartures", singleChild(stopPlaceFacilitySet, "PassengerInformationEquipmentList").getTextContent());
+
+        org.w3c.dom.Element quay = elementWithId(document, "Quay", "NSR:Quay:1001");
+        org.w3c.dom.Element quayFacilitySet = singleChild(singleChild(quay, "facilities"), "SiteFacilitySet");
+        assertEquals("NSR:SiteFacilitySet:2", quayFacilitySet.getAttribute("id"));
+        List<String> mobilityFacilities = List.of(singleChild(quayFacilitySet, "MobilityFacilityList").getTextContent().split(" "));
+        assertEquals(Set.of("tactilePlatformEdges", "stepFreeAccess"), Set.copyOf(mobilityFacilities));
     }
 
     @Test
@@ -699,5 +746,37 @@ class StreamingPublicationDeliveryIntegrationTest {
 
     private Point createPoint(double longitude, double latitude) {
         return geometryFactory.createPoint(new Coordinate(longitude, latitude));
+    }
+
+    private static SiteFacilitySet siteFacilitySet(String netexId, Consumer<SiteFacilitySet> lists) {
+        SiteFacilitySet siteFacilitySet = new SiteFacilitySet();
+        siteFacilitySet.setNetexId(netexId);
+        siteFacilitySet.setVersion(1L);
+        lists.accept(siteFacilitySet);
+        return siteFacilitySet;
+    }
+
+    private static org.w3c.dom.Element elementWithId(Document document, String localName, String id) {
+        NodeList elements = document.getElementsByTagNameNS(NETEX_NAMESPACE, localName);
+        for (int i = 0; i < elements.getLength(); i++) {
+            org.w3c.dom.Element element = (org.w3c.dom.Element) elements.item(i);
+            if (id.equals(element.getAttribute("id"))) {
+                return element;
+            }
+        }
+        throw new AssertionError("No " + localName + " with id " + id);
+    }
+
+    private static org.w3c.dom.Element singleChild(org.w3c.dom.Element parent, String localName) {
+        List<org.w3c.dom.Element> matches = new java.util.ArrayList<>();
+        for (org.w3c.dom.Node child = parent.getFirstChild(); child != null; child = child.getNextSibling()) {
+            if (child instanceof org.w3c.dom.Element element
+                    && NETEX_NAMESPACE.equals(element.getNamespaceURI())
+                    && localName.equals(element.getLocalName())) {
+                matches.add(element);
+            }
+        }
+        assertEquals(1, matches.size(), "Expected exactly one " + localName + " under " + parent.getLocalName());
+        return matches.getFirst();
     }
 }

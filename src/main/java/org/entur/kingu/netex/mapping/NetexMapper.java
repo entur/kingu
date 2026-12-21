@@ -21,6 +21,7 @@ import ma.glasnost.orika.MapperFactory;
 import ma.glasnost.orika.impl.DefaultMapperFactory;
 import org.entur.kingu.netex.mapping.mapper.AccessibilityAssessmentMapper;
 import org.entur.kingu.netex.mapping.mapper.DataManagedObjectStructureMapper;
+import org.entur.kingu.netex.mapping.mapper.FacilityMapper;
 import org.entur.kingu.netex.mapping.mapper.FareZoneMapper;
 import org.entur.kingu.netex.mapping.mapper.GroupOfStopPlacesMapper;
 import org.entur.kingu.netex.mapping.mapper.GroupOfTariffZonesMapper;
@@ -48,6 +49,7 @@ import org.rutebanken.netex.model.ResourceFrame;
 import org.rutebanken.netex.model.SanitaryEquipment;
 import org.rutebanken.netex.model.ServiceFrame;
 import org.rutebanken.netex.model.ShelterEquipment;
+import org.rutebanken.netex.model.SiteFacilitySet;
 import org.rutebanken.netex.model.SiteFrame;
 import org.rutebanken.netex.model.StopPlace;
 import org.rutebanken.netex.model.TariffZone;
@@ -215,6 +217,11 @@ public class NetexMapper {
                 .fieldBToA("netexId", "id")
                 .customize(new PlaceEquipmentMapper())
                 .byDefault()
+                .register();
+
+        mapperFactory.classMap(SiteFacilitySet.class, org.entur.kingu.model.SiteFacilitySet.class)
+                .fieldBToA("netexId", "id")
+                .customize(new FacilityMapper())
                 .register();
 
         mapperFactory.classMap(AccessibilityAssessment.class, org.entur.kingu.model.AccessibilityAssessment.class)
