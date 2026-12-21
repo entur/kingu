@@ -29,6 +29,7 @@ import org.entur.kingu.netex.mapping.mapper.KeyListToKeyValuesMapMapper;
 import org.entur.kingu.netex.mapping.mapper.ParkingMapper;
 import org.entur.kingu.netex.mapping.mapper.PlaceEquipmentMapper;
 import org.entur.kingu.netex.mapping.mapper.QuayMapper;
+import org.entur.kingu.netex.mapping.mapper.SanitaryEquipmentMapper;
 import org.entur.kingu.netex.mapping.mapper.StopPlaceMapper;
 import org.rutebanken.netex.model.AccessibilityAssessment;
 import org.rutebanken.netex.model.CycleStorageEquipment;
@@ -190,6 +191,8 @@ public class NetexMapper {
 
         mapperFactory.classMap(SanitaryEquipment.class, org.entur.kingu.model.SanitaryEquipment.class)
                 .fieldBToA("netexId", "id")
+                .exclude("sanitaryFacilityList")
+                .customize(new SanitaryEquipmentMapper())
                 .byDefault()
                 .register();
 

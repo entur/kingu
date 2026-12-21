@@ -15,6 +15,9 @@
 
 package org.entur.kingu.model;
 
+import jakarta.persistence.ElementCollection;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
 import jakarta.persistence.MappedSuperclass;
 import jakarta.persistence.Transient;
 
@@ -32,7 +35,8 @@ public class SanitaryEquipment_VersionStructure
 
     @Transient
     protected AccessibilityAssessment accessibilityAssessment;
-    @Transient
+    @ElementCollection(targetClass = SanitaryFacilityEnumeration.class)
+    @Enumerated(EnumType.STRING)
     protected List<SanitaryFacilityEnumeration> sanitaryFacilityList;
     @Transient
     protected Boolean freeToUse;
@@ -72,6 +76,10 @@ public class SanitaryEquipment_VersionStructure
             sanitaryFacilityList = new ArrayList<>();
         }
         return this.sanitaryFacilityList;
+    }
+
+    public void setSanitaryFacilityList(List<SanitaryFacilityEnumeration> sanitaryFacilityList) {
+        this.sanitaryFacilityList = sanitaryFacilityList;
     }
 
     public BigInteger getNumberOfToilets() {

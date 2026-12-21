@@ -7,7 +7,10 @@ import org.entur.kingu.config.ExportMode;
 import org.entur.kingu.config.ExportParams;
 import org.entur.kingu.model.EmbeddableMultilingualString;
 import org.entur.kingu.model.GroupOfStopPlaces;
+import org.entur.kingu.model.PlaceEquipment;
 import org.entur.kingu.model.Quay;
+import org.entur.kingu.model.SanitaryEquipment;
+import org.entur.kingu.model.SanitaryFacilityEnumeration;
 import org.entur.kingu.model.SiteRefStructure;
 import org.entur.kingu.model.StopPlace;
 import org.entur.kingu.model.StopPlaceReference;
@@ -61,6 +64,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.attribute.PosixFilePermissions;
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
@@ -179,6 +183,14 @@ class StreamingPublicationDeliveryIntegrationTest {
             facilitySet.setPassengerInformationEquipmentList(List.of(PassengerInformationEquipmentEnumeration.REAL_TIME_DEPARTURES));
         }));
         stopPlace.getFacilities().add(siteFacilitySet("NSR:SiteFacilitySet:3", facilitySet -> {}));
+
+        PlaceEquipment placeEquipment = new PlaceEquipment();
+        placeEquipment.setNetexId("NSR:PlaceEquipment:1");
+        placeEquipment.setVersion(1L);
+        placeEquipment.getInstalledEquipment().add(sanitaryEquipment("NSR:SanitaryEquipment:1",
+                SanitaryFacilityEnumeration.TOILET, SanitaryFacilityEnumeration.WHEELCHAIR_ACCESS_TOILET));
+        placeEquipment.getInstalledEquipment().add(sanitaryEquipment("NSR:SanitaryEquipment:2"));
+        stopPlace.setPlaceEquipments(placeEquipment);
 
         Set<Quay> quays = new HashSet<>();
         quays.add(quay);
@@ -316,6 +328,38 @@ class StreamingPublicationDeliveryIntegrationTest {
         assertEquals("NSR:SiteFacilitySet:2", quayFacilitySet.getAttribute("id"));
         List<String> mobilityFacilities = List.of(singleChild(quayFacilitySet, "MobilityFacilityList").getTextContent().split(" "));
         assertEquals(Set.of("tactilePlatformEdges", "stepFreeAccess"), Set.copyOf(mobilityFacilities));
+    }
+
+    @Test
+    void testExportContainsSanitaryFacilityList() throws Exception {
+        ExportParams exportParams = createExportParams(
+                "Sanitary Facility List Export Test",
+                ExportMode.NONE,      // tariffZone
+                ExportMode.NONE,      // fareZone
+                ExportMode.NONE,      // groupOfStopPlaces
+                ExportMode.NONE,      // groupOfTariffZones
+                ExportMode.NONE       // topographicPlace
+        );
+
+        ByteArrayOutputStream outputStream = new ByteArrayOutputStream();
+        streamingPublicationDelivery.stream(exportParams, outputStream, true);
+
+        Document document = parseXml(outputStream.toString(StandardCharsets.UTF_8));
+        NodeList sanitaryEquipments = document.getElementsByTagNameNS(NETEX_NAMESPACE, "SanitaryEquipment");
+        assertEquals(2, sanitaryEquipments.getLength());
+
+        for (int i = 0; i < sanitaryEquipments.getLength(); i++) {
+            org.w3c.dom.Element sanitaryEquipment = (org.w3c.dom.Element) sanitaryEquipments.item(i);
+            NodeList sanitaryFacilityLists = sanitaryEquipment.getElementsByTagNameNS(NETEX_NAMESPACE, "SanitaryFacilityList");
+            if ("NSR:SanitaryEquipment:1".equals(sanitaryEquipment.getAttribute("id"))) {
+                assertEquals(1, sanitaryFacilityLists.getLength());
+                assertEquals(Set.of("toilet", "wheelchairAccessToilet"),
+                        Set.of(sanitaryFacilityLists.item(0).getTextContent().split(" ")));
+            } else {
+                assertEquals("NSR:SanitaryEquipment:2", sanitaryEquipment.getAttribute("id"));
+                assertEquals(0, sanitaryFacilityLists.getLength(), "An empty SanitaryFacilityList should not be exported");
+            }
+        }
     }
 
     @Test
@@ -778,5 +822,13 @@ class StreamingPublicationDeliveryIntegrationTest {
         }
         assertEquals(1, matches.size(), "Expected exactly one " + localName + " under " + parent.getLocalName());
         return matches.getFirst();
+    }
+
+    private static SanitaryEquipment sanitaryEquipment(String netexId, SanitaryFacilityEnumeration... sanitaryFacilities) {
+        SanitaryEquipment sanitaryEquipment = new SanitaryEquipment();
+        sanitaryEquipment.setNetexId(netexId);
+        sanitaryEquipment.setVersion(1L);
+        sanitaryEquipment.setSanitaryFacilityList(new ArrayList<>(List.of(sanitaryFacilities)));
+        return sanitaryEquipment;
     }
 }
