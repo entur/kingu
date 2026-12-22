@@ -57,6 +57,9 @@ data:
     blobstore.gcs.bucket.name={{ .Values.configMap.gcsBucketName }}
     blobstore.gcs.blob.path=export
 
+    # Local export files. Only /tmp is writable in the image.
+    async.export.path=/tmp
+
     # Actuator
     management.server.port=9001
     management.endpoints.enabled-by-default=false

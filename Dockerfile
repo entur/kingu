@@ -1,10 +1,4 @@
-FROM bellsoft/liberica-openjre-debian:21
-
-RUN apt-get update && apt-get upgrade -y && apt-get clean && rm -rf /var/lib/apt/lists/* \
-    && groupadd -g 2000 appuser && useradd -u 2000 -g appuser -M -s /sbin/nologin appuser
-
+FROM gcr.io/distroless/java25-debian13:nonroot@sha256:1824306a43ade0e23658a606e8b6bd4422778a5e5d437cfc7c4035dce32396ca
 WORKDIR /deployments
-RUN mkdir -p /deployments/data && chown -R appuser:appuser /deployments/data
 COPY target/kingu-*-SNAPSHOT.jar kingu.jar
-USER appuser
-CMD  [ "java", "-jar", "kingu.jar"]
+ENTRYPOINT [ "java", "-Xss1024m", "-Xmx7g", "-Dspring.config.location=/etc/application-config/application.properties", "-Dfile.encoding=UTF-8", "--add-opens=java.base/java.lang=ALL-UNNAMED", "-jar", "kingu.jar" ]
