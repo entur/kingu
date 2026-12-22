@@ -25,6 +25,7 @@ import jakarta.persistence.OneToMany;
 import jakarta.persistence.OneToOne;
 import jakarta.persistence.Transient;
 
+import java.util.ArrayList;
 import java.util.List;
 
 
@@ -55,6 +56,9 @@ public abstract class SiteComponent_VersionStructure
 
     @OneToMany(cascade = CascadeType.ALL)
     private List<CheckConstraint> checkConstraints;
+
+    @OneToMany(cascade = CascadeType.ALL)
+    private List<LocalService> localServices = new ArrayList<>();
 
     public SiteComponent_VersionStructure(org.entur.kingu.model.EmbeddableMultilingualString name) {
         super(name);
@@ -110,6 +114,14 @@ public abstract class SiteComponent_VersionStructure
 
     public void setPlaceEquipments(PlaceEquipment value) {
         this.placeEquipments = value;
+    }
+
+    public List<LocalService> getLocalServices() {
+        return localServices;
+    }
+
+    public void setLocalServices(List<LocalService> localServices) {
+        this.localServices = localServices;
     }
 
     public List<CheckConstraint> getCheckConstraints() {

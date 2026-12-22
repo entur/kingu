@@ -80,11 +80,24 @@ public class Parking
     protected String bookingUrl;
     protected Boolean freeParkingOutOfHours;
 
+    @Enumerated(EnumType.STRING)
+    protected LightingEnumeration lighting;
+
     @OneToMany(cascade = CascadeType.ALL, orphanRemoval = true)
     protected List<ParkingProperties> parkingProperties;
 
     @OneToMany(cascade = CascadeType.ALL, orphanRemoval = true)
     protected List<ParkingArea> parkingAreas;
+
+    @Override
+    public LightingEnumeration getLighting() {
+        return lighting;
+    }
+
+    @Override
+    public void setLighting(LightingEnumeration lighting) {
+        this.lighting = lighting;
+    }
 
     public SitePathLinks_RelStructure getPathLinks() {
         return pathLinks;

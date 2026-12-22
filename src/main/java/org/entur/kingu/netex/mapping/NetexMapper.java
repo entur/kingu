@@ -21,6 +21,7 @@ import ma.glasnost.orika.MapperFactory;
 import ma.glasnost.orika.impl.DefaultMapperFactory;
 import org.entur.kingu.netex.mapping.mapper.AccessibilityAssessmentMapper;
 import org.entur.kingu.netex.mapping.mapper.DataManagedObjectStructureMapper;
+import org.entur.kingu.netex.mapping.mapper.AssistanceServiceMapper;
 import org.entur.kingu.netex.mapping.mapper.FacilityMapper;
 import org.entur.kingu.netex.mapping.mapper.FareZoneMapper;
 import org.entur.kingu.netex.mapping.mapper.GroupOfStopPlacesMapper;
@@ -32,6 +33,7 @@ import org.entur.kingu.netex.mapping.mapper.QuayMapper;
 import org.entur.kingu.netex.mapping.mapper.SanitaryEquipmentMapper;
 import org.entur.kingu.netex.mapping.mapper.StopPlaceMapper;
 import org.rutebanken.netex.model.AccessibilityAssessment;
+import org.rutebanken.netex.model.AssistanceService;
 import org.rutebanken.netex.model.CycleStorageEquipment;
 import org.rutebanken.netex.model.DataManagedObjectStructure;
 import org.rutebanken.netex.model.FareFrame;
@@ -119,7 +121,6 @@ public class NetexMapper {
                 .fieldBToA("topographicPlace", "topographicPlaceRef")
                 .fieldAToB("topographicPlaceRef.ref", "topographicPlace.netexId")
                 .fieldAToB("topographicPlaceRef.version", "topographicPlace.version")
-                .exclude("localServices")
                 .exclude("postalAddress")
                 .exclude("roadAddress")
                 // Kingu does not store other transport modes: the field is @Transient, so a
@@ -133,7 +134,6 @@ public class NetexMapper {
                 .register();
 
         mapperFactory.classMap(Quay.class, org.entur.kingu.model.Quay.class)
-                .exclude("localServices")
                 .exclude("postalAddress")
                 .exclude("roadAddress")
                 // Same as on StopPlace: otherTransportModes is @Transient, and mapping it emits an
@@ -219,6 +219,14 @@ public class NetexMapper {
         mapperFactory.classMap(PlaceEquipments_RelStructure.class, org.entur.kingu.model.PlaceEquipment.class)
                 .fieldBToA("netexId", "id")
                 .customize(new PlaceEquipmentMapper())
+                .byDefault()
+                .register();
+
+        mapperFactory.classMap(AssistanceService.class, org.entur.kingu.model.AssistanceService.class)
+                .fieldBToA("netexId", "id")
+                .exclude("assistanceFacilityList")
+                .exclude("assistanceAvailability")
+                .customize(new AssistanceServiceMapper())
                 .byDefault()
                 .register();
 

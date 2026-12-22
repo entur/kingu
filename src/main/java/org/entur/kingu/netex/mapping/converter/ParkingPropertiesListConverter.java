@@ -23,6 +23,7 @@ import org.rutebanken.netex.model.ParkingCapacities_RelStructure;
 import org.rutebanken.netex.model.ParkingCapacity;
 import org.rutebanken.netex.model.ParkingProperties_RelStructure;
 import org.rutebanken.netex.model.ParkingUserEnumeration;
+import org.rutebanken.netex.model.ParkingVehicleEnumeration;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
@@ -52,6 +53,7 @@ public class ParkingPropertiesListConverter extends BidirectionalConverter<List<
                         ParkingCapacity parkingCapacity = new ParkingCapacity();
                         ParkingUserEnumeration netexParkingUserType = mapperFacade.map(space.getParkingUserType(), ParkingUserEnumeration.class);
                         parkingCapacity.withParkingUserType(netexParkingUserType);
+                        parkingCapacity.withParkingVehicleType(mapperFacade.map(space.getParkingVehicleType(), ParkingVehicleEnumeration.class));
                         parkingCapacity.withNumberOfSpaces(space.getNumberOfSpaces());
                         parkingCapacity.withNumberOfSpacesWithRechargePoint(space.getNumberOfSpacesWithRechargePoint());
                         parkingCapacity.setId(space.getNetexId());

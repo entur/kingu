@@ -31,6 +31,12 @@ public class TicketingEquipment_VersionStructure
     protected Boolean ticketMachines;
     protected BigInteger numberOfMachines;
     protected Boolean ticketOffice;
+    protected Boolean audioInterfaceAvailable;
+    protected Boolean tactileInterfaceAvailable;
+    protected Boolean ticketCounter;
+    protected Boolean lowCounterAccess;
+    protected Boolean inductionLoops;
+    protected Boolean wheelchairSuitable;
 
     @Transient
     protected List<VehicleModeEnumeration> vehicleModes;
@@ -40,9 +46,6 @@ public class TicketingEquipment_VersionStructure
 
     @Transient
     protected List<TicketingFacilityEnumeration> ticketingFacilityList;
-
-    @Transient
-    protected Boolean ticketCounter;
 
     @Transient
     protected BigInteger numberOfTills;
@@ -60,13 +63,8 @@ public class TicketingEquipment_VersionStructure
     protected List<TicketingFacilityEnumeration> scopeOfTicketsAvailable;
 
     @Transient
-    protected Boolean lowCounterAccess;
-
-    @Transient
     protected BigDecimal heightOfLowCounter;
 
-    @Transient
-    protected Boolean inductionLoops;
 
     public List<VehicleModeEnumeration> getVehicleModes() {
         if (vehicleModes == null) {
@@ -187,6 +185,30 @@ public class TicketingEquipment_VersionStructure
 
     public void setInductionLoops(Boolean value) {
         this.inductionLoops = value;
+    }
+
+    public Boolean isAudioInterfaceAvailable() {
+        return audioInterfaceAvailable;
+    }
+
+    public void setAudioInterfaceAvailable(Boolean value) {
+        this.audioInterfaceAvailable = value;
+    }
+
+    public Boolean isTactileInterfaceAvailable() {
+        return tactileInterfaceAvailable;
+    }
+
+    public void setTactileInterfaceAvailable(Boolean value) {
+        this.tactileInterfaceAvailable = value;
+    }
+
+    public Boolean isWheelchairSuitable() {
+        return wheelchairSuitable;
+    }
+
+    public void setWheelchairSuitable(Boolean value) {
+        this.wheelchairSuitable = value;
     }
 
 }

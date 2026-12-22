@@ -5,8 +5,17 @@ import org.apache.camel.test.spring.junit5.UseAdviceWith;
 import org.entur.kingu.TestApp;
 import org.entur.kingu.config.ExportMode;
 import org.entur.kingu.config.ExportParams;
+import org.entur.kingu.model.AssistanceAvailabilityEnumeration;
+import org.entur.kingu.model.AssistanceFacilityEnumeration;
+import org.entur.kingu.model.AssistanceService;
 import org.entur.kingu.model.EmbeddableMultilingualString;
 import org.entur.kingu.model.GroupOfStopPlaces;
+import org.entur.kingu.model.LightingEnumeration;
+import org.entur.kingu.model.Parking;
+import org.entur.kingu.model.ParkingCapacity;
+import org.entur.kingu.model.ParkingProperties;
+import org.entur.kingu.model.ParkingUserEnumeration;
+import org.entur.kingu.model.ParkingVehicleEnumeration;
 import org.entur.kingu.model.PlaceEquipment;
 import org.entur.kingu.model.Quay;
 import org.entur.kingu.model.SanitaryEquipment;
@@ -17,6 +26,7 @@ import org.entur.kingu.model.StopPlaceReference;
 import org.entur.kingu.model.StopTypeEnumeration;
 import org.entur.kingu.model.TariffZone;
 import org.entur.kingu.model.TariffZoneRef;
+import org.entur.kingu.model.TicketingEquipment;
 import org.entur.kingu.model.MobilityFacilityEnumeration;
 import org.entur.kingu.model.PassengerInformationEquipmentEnumeration;
 import org.entur.kingu.model.PassengerInformationFacilityEnumeration;
@@ -27,6 +37,7 @@ import org.entur.kingu.model.TopographicPlaceTypeEnumeration;
 import org.entur.kingu.model.ValidBetween;
 import org.entur.kingu.netex.validation.NetexXmlReferenceValidator;
 import org.entur.kingu.repository.GroupOfStopPlacesRepository;
+import org.entur.kingu.repository.ParkingRepository;
 import org.entur.kingu.repository.StopPlaceRepository;
 import org.entur.kingu.repository.TariffZoneRepository;
 import org.entur.kingu.repository.TopographicPlaceRepository;
@@ -60,6 +71,7 @@ import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.FileOutputStream;
+import java.math.BigInteger;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.attribute.PosixFilePermissions;
@@ -105,6 +117,9 @@ class StreamingPublicationDeliveryIntegrationTest {
 
     @Autowired
     private GroupOfStopPlacesRepository groupOfStopPlacesRepository;
+
+    @Autowired
+    private ParkingRepository parkingRepository;
 
     private static final String NETEX_NAMESPACE = "http://www.netex.org.uk/netex";
 
@@ -168,6 +183,8 @@ class StreamingPublicationDeliveryIntegrationTest {
         quay.setCentroid(createPoint(10.75, 59.91));
         quay.getFacilities().add(siteFacilitySet("NSR:SiteFacilitySet:2", facilitySet ->
                 facilitySet.setMobilityFacilityList(List.of(MobilityFacilityEnumeration.TACTILE_PLATFORM_EDGES, MobilityFacilityEnumeration.STEP_FREE_ACCESS))));
+        quay.setLighting(LightingEnumeration.WELL_LIT);
+        quay.getLocalServices().add(assistanceService("NSR:AssistanceService:2", null, AssistanceFacilityEnumeration.BOARDING_ASSISTANCE));
 
         // Create stop place with quay
         StopPlace stopPlace = new StopPlace();
@@ -183,6 +200,8 @@ class StreamingPublicationDeliveryIntegrationTest {
             facilitySet.setPassengerInformationEquipmentList(List.of(PassengerInformationEquipmentEnumeration.REAL_TIME_DEPARTURES));
         }));
         stopPlace.getFacilities().add(siteFacilitySet("NSR:SiteFacilitySet:3", facilitySet -> {}));
+        stopPlace.getLocalServices().add(assistanceService("NSR:AssistanceService:1", AssistanceAvailabilityEnumeration.AVAILABLE_IF_BOOKED,
+                AssistanceFacilityEnumeration.PERSONAL_ASSISTANCE, AssistanceFacilityEnumeration.WHEELCHAIR_ASSISTANCE));
 
         PlaceEquipment placeEquipment = new PlaceEquipment();
         placeEquipment.setNetexId("NSR:PlaceEquipment:1");
@@ -190,6 +209,7 @@ class StreamingPublicationDeliveryIntegrationTest {
         placeEquipment.getInstalledEquipment().add(sanitaryEquipment("NSR:SanitaryEquipment:1",
                 SanitaryFacilityEnumeration.TOILET, SanitaryFacilityEnumeration.WHEELCHAIR_ACCESS_TOILET));
         placeEquipment.getInstalledEquipment().add(sanitaryEquipment("NSR:SanitaryEquipment:2"));
+        placeEquipment.getInstalledEquipment().add(ticketingEquipment());
         stopPlace.setPlaceEquipments(placeEquipment);
 
         Set<Quay> quays = new HashSet<>();
@@ -210,6 +230,8 @@ class StreamingPublicationDeliveryIntegrationTest {
         groupOfStopPlaces.setCentroid(createPoint(10.75, 59.91));
         groupOfStopPlaces.getMembers().add(new StopPlaceReference(savedStopPlace.getNetexId()));
         groupOfStopPlacesRepository.save(groupOfStopPlaces);
+
+        parkingRepository.save(parking(savedStopPlace));
     }
 
     private ExportParams createExportParams(String name,
@@ -360,6 +382,51 @@ class StreamingPublicationDeliveryIntegrationTest {
                 assertEquals(0, sanitaryFacilityLists.getLength(), "An empty SanitaryFacilityList should not be exported");
             }
         }
+    }
+
+    @Test
+    void testExportContainsLightingLocalServicesTicketingAndParkingVehicleType() throws Exception {
+        ExportParams exportParams = createExportParams(
+                "Missing Fields Export Test",
+                ExportMode.NONE,      // tariffZone
+                ExportMode.NONE,      // fareZone
+                ExportMode.NONE,      // groupOfStopPlaces
+                ExportMode.NONE,      // groupOfTariffZones
+                ExportMode.NONE       // topographicPlace
+        );
+
+        ByteArrayOutputStream outputStream = new ByteArrayOutputStream();
+        streamingPublicationDelivery.stream(exportParams, outputStream, true);
+
+        Document document = parseXml(outputStream.toString(StandardCharsets.UTF_8));
+
+        org.w3c.dom.Element stopPlace = elementWithId(document, "StopPlace", "NSR:StopPlace:1001");
+        org.w3c.dom.Element stopPlaceAssistance = singleChild(singleChild(stopPlace, "localServices"), "AssistanceService");
+        assertEquals("NSR:AssistanceService:1", stopPlaceAssistance.getAttribute("id"));
+        assertEquals("1", stopPlaceAssistance.getAttribute("version"));
+        assertEquals("availableIfBooked", singleChild(stopPlaceAssistance, "AssistanceAvailability").getTextContent());
+        assertEquals(Set.of("personalAssistance", "wheelchairAssistance"),
+                Set.of(singleChild(stopPlaceAssistance, "AssistanceFacilityList").getTextContent().split(" ")));
+
+        org.w3c.dom.Element quay = elementWithId(document, "Quay", "NSR:Quay:1001");
+        assertEquals("wellLit", singleChild(quay, "Lighting").getTextContent());
+        org.w3c.dom.Element quayAssistance = singleChild(singleChild(quay, "localServices"), "AssistanceService");
+        assertEquals("NSR:AssistanceService:2", quayAssistance.getAttribute("id"));
+        assertEquals("boardingAssistance", singleChild(quayAssistance, "AssistanceFacilityList").getTextContent());
+        assertEquals(0, quayAssistance.getElementsByTagNameNS(NETEX_NAMESPACE, "AssistanceAvailability").getLength());
+
+        org.w3c.dom.Element ticketing = elementWithId(document, "TicketingEquipment", "NSR:TicketingEquipment:1");
+        assertEquals("true", singleChild(ticketing, "AudioInterfaceAvailable").getTextContent());
+        assertEquals("false", singleChild(ticketing, "TactileInterfaceAvailable").getTextContent());
+        assertEquals("true", singleChild(ticketing, "TicketCounter").getTextContent());
+        assertEquals("false", singleChild(ticketing, "LowCounterAccess").getTextContent());
+        assertEquals("true", singleChild(ticketing, "InductionLoops").getTextContent());
+        assertEquals("true", singleChild(ticketing, "WheelchairSuitable").getTextContent());
+
+        org.w3c.dom.Element parking = elementWithId(document, "Parking", "NSR:Parking:1");
+        assertEquals("poorlyLit", singleChild(parking, "Lighting").getTextContent());
+        org.w3c.dom.Element parkingCapacity = elementWithId(document, "ParkingCapacity", "NSR:ParkingCapacity:1");
+        assertEquals("car", singleChild(parkingCapacity, "ParkingVehicleType").getTextContent());
     }
 
     @Test
@@ -822,6 +889,54 @@ class StreamingPublicationDeliveryIntegrationTest {
         }
         assertEquals(1, matches.size(), "Expected exactly one " + localName + " under " + parent.getLocalName());
         return matches.getFirst();
+    }
+
+    private static AssistanceService assistanceService(String netexId, AssistanceAvailabilityEnumeration availability,
+                                                       AssistanceFacilityEnumeration... assistanceFacilities) {
+        AssistanceService assistanceService = new AssistanceService();
+        assistanceService.setNetexId(netexId);
+        assistanceService.setVersion(1L);
+        assistanceService.setAssistanceAvailability(availability);
+        assistanceService.setAssistanceFacilityList(new ArrayList<>(List.of(assistanceFacilities)));
+        return assistanceService;
+    }
+
+    private static TicketingEquipment ticketingEquipment() {
+        TicketingEquipment ticketingEquipment = new TicketingEquipment();
+        ticketingEquipment.setNetexId("NSR:TicketingEquipment:1");
+        ticketingEquipment.setVersion(1L);
+        ticketingEquipment.setAudioInterfaceAvailable(true);
+        ticketingEquipment.setTactileInterfaceAvailable(false);
+        ticketingEquipment.setTicketCounter(true);
+        ticketingEquipment.setLowCounterAccess(false);
+        ticketingEquipment.setInductionLoops(true);
+        ticketingEquipment.setWheelchairSuitable(true);
+        return ticketingEquipment;
+    }
+
+    private Parking parking(StopPlace parentStopPlace) {
+        ParkingCapacity parkingCapacity = new ParkingCapacity();
+        parkingCapacity.setNetexId("NSR:ParkingCapacity:1");
+        parkingCapacity.setVersion(1L);
+        parkingCapacity.setParkingUserType(ParkingUserEnumeration.ALL_USERS);
+        parkingCapacity.setParkingVehicleType(ParkingVehicleEnumeration.CAR);
+        parkingCapacity.setNumberOfSpaces(BigInteger.TEN);
+
+        ParkingProperties parkingProperties = new ParkingProperties();
+        parkingProperties.setNetexId("NSR:ParkingProperties:1");
+        parkingProperties.setVersion(1L);
+        parkingProperties.setSpaces(new ArrayList<>(List.of(parkingCapacity)));
+
+        Parking parking = new Parking();
+        parking.setNetexId("NSR:Parking:1");
+        parking.setVersion(1L);
+        parking.setName(new EmbeddableMultilingualString("Test Parking", "nor"));
+        parking.setCentroid(createPoint(10.75, 59.91));
+        parking.setParentSiteRef(new SiteRefStructure(parentStopPlace.getNetexId(), String.valueOf(parentStopPlace.getVersion())));
+        parking.setValidBetween(new ValidBetween(Instant.now(), null));
+        parking.setLighting(LightingEnumeration.POORLY_LIT);
+        parking.setParkingProperties(new ArrayList<>(List.of(parkingProperties)));
+        return parking;
     }
 
     private static SanitaryEquipment sanitaryEquipment(String netexId, SanitaryFacilityEnumeration... sanitaryFacilities) {
