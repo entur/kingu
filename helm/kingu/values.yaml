@@ -5,6 +5,15 @@ common:
   shortname: kingu
   team: ror
   container:
+    env:
+      # JVM flags. The java launcher reads JDK_JAVA_OPTIONS and logs it once at start ("Picked up ...").
+      # The value is in the pod spec, so a change rolls the pods and needs no new image.
+      - name: JDK_JAVA_OPTIONS
+        value: >-
+          -Xss1024m
+          -Xmx7g
+          -Dspring.config.location=/etc/application-config/application.properties
+          -Dfile.encoding=UTF-8
     image: <+artifacts.primary.image>
     memoryLimit: 10000
     memory: 7500
@@ -45,15 +54,3 @@ common:
     toEnv: true
   secrets:
     psql-credentials: [PGUSER, PGPASSWORD]
-
-# JVM flags. templates/configmap.yaml writes them one per line to the jvm.args file, and the Dockerfile
-# ENTRYPOINT gives that file to java (java @file). A change here needs no new image. Quote a flag that
-# contains a space.
-jvm:
-  args:
-    - -Xss1024m
-    - -Xmx7g
-    - -Dspring.config.location=/etc/application-config/application.properties
-    - -Dfile.encoding=UTF-8
-  # Written after args. Set in env/values-kub-ent-*.yaml.
-  argsExtra: []

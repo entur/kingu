@@ -8,11 +8,6 @@ metadata:
     shortname: kingu
     team: ror
 data:
-  # Argument file for java (java @file), from jvm.args and jvm.argsExtra in values.yaml.
-  jvm.args: |
-    {{- range concat .Values.jvm.args .Values.jvm.argsExtra }}
-    {{ . }}
-    {{- end }}
   application.properties: |-
     #database
     spring.datasource.url=jdbc:postgresql://localhost:5432/tiamat
